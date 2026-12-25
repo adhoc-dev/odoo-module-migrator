@@ -1,3 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_res_partner_test,access_res_partner_test,base.model_res_partner,base.group_user,1,1,1,0
+access_res_partner_inherit,access_res_partner_inherit,model_res_partner,base.group_system,1,1,1,1
 access_test_line,access_test_line,model_test_model_line,base.group_system,1,0,0,0
+access_test_line_global,access_test_line_global,model_test_model_line,,1,0,0,0
+access_test_line_no_perm,access_test_line_no_perm,model_test_model_line,base.group_user,0,0,0,0
+access_act_window_test,,base.model_ir_actions_act_window,base.group_user,1,0,0,0

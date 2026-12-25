@@ -2,14 +2,20 @@
 # @author: Sylvain LE GAL (https://twitter.com/legalsylvain)
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl.html).
 
+import logging
 import os
 import re
 from filecmp import dircmp
 import pathlib
 import shutil
+import tempfile
 import unittest
 
+from odoo_module_migrate import tools
 from odoo_module_migrate.__main__ import main
+from odoo_module_migrate.migration_scripts.migrate_190_200 import (
+    migrate_ir_model_access_to_ir_access,
+)
 from odoo_module_migrate.tools import _read_content
 
 
@@ -191,3 +197,61 @@ class TestMigration(unittest.TestCase):
             "Differences found in the following files\n- %s"
             % ("\n- ".join(diff_files)),
         )
+
+        log_content = _read_content(str(self._working_path / "test_log.log"))
+        required_logs = [
+            ("WARNING", "access_test_line_global.*base.group_everyone"),
+            ("WARNING", "access_test_line_no_perm.*removed"),
+        ]
+        for level, message in required_logs:
+            pattern = "{0}.*{1}".format(level, message)
+            self.assertNotEqual(
+                len(re.findall(pattern, log_content)),
+                0,
+                "%s not found in the log" % pattern,
+            )
+
+    def _convert_access(self, content):
+        """Convert the given ir.model.access.csv and return (result, log)."""
+        with tempfile.TemporaryDirectory() as directory:
+            module_path = pathlib.Path(directory)
+            manifest_path = module_path / "__manifest__.py"
+            manifest_path.write_text("{'data': ['security/ir.model.access.csv']}")
+            security = module_path / "security"
+            security.mkdir()
+            (security / "ir.model.access.csv").write_text(content)
+            with self.assertLogs("test_access", "INFO") as log:
+                migrate_ir_model_access_to_ir_access(
+                    logging.getLogger("test_access"),
+                    module_path,
+                    "module_x",
+                    manifest_path,
+                    [],
+                    tools,
+                )
+            return (security / "ir.access.csv").read_text(), "\n".join(log.output)
+
+    def test_ir_access_active(self):
+        """An inactive access stays inactive."""
+        result, _log = self._convert_access(
+            "id,name,model_id/id,group_id/id,active,"
+            "perm_read,perm_write,perm_create,perm_unlink\n"
+            "access_a,a,model_x,base.group_user,0,1,0,0,0\n"
+        )
+        self.assertEqual(
+            result,
+            "id,name,model_id/id,group_id/id,operation,domain,active\n"
+            "access_a,a,model_x,base.group_user,r,,0\n",
+        )
+
+    def test_ir_access_other_module(self):
+        """A row that modifies an access of another module is reported."""
+        result, log = self._convert_access(
+            "id,name,model_id:id,group_id:id,"
+            "perm_read,perm_write,perm_create,perm_unlink\n"
+            "base.access_b,b,base.model_res_lang,base.group_user,1,0,0,0\n"
+            "module_x.access_c,c,model_x,base.group_user,1,0,0,0\n"
+        )
+        self.assertIn("base.access_b,b,base.model_res_lang,base.group_user,r,", result)
+        self.assertRegex(log, "WARNING.*base.access_b.*another module")
+        self.assertNotIn("module_x.access_c", log)
