@@ -1,3 +1,6 @@
-id,name,model_id,group_id/id,operation,domain
-access_res_partner_test,access_res_partner_test,res.partner,base.group_user,cru,
-access_test_line,access_test_line,test.model_line,base.group_system,r,
+id,name,model_id/id,group_id/id,operation,domain
+access_res_partner_test,access_res_partner_test,base.model_res_partner,base.group_user,cru,
+access_res_partner_inherit,access_res_partner_inherit,model_res_partner,base.group_system,crud,
+access_test_line,access_test_line,model_test_model_line,base.group_system,r,
+access_test_line_global,access_test_line_global,model_test_model_line,base.group_everyone,r,
+access_act_window_test,base.model_ir_actions_act_window,base.model_ir_actions_act_window,base.group_user,r,
